@@ -531,16 +531,18 @@ static const KRWTargetProfile kProfiles[] = {
         // Statically derived by OffsetFinder2 (c22dev, Terminus PR #6) from
         // the exact iphone14b 24B156 kernelcache
         // (sha256 3137489b556a34583538ddc5cd63debafd14bc44af09f3775922730396f7f0d1).
-        // A15 (hwx subtype 5) has no runtime-validated carrier yet: the
-        // read_s5/zero_s5 carriers are generated compiles and the write/exact
-        // carriers remain the subtype-7 templates retargeted to subtype 5.
-        // Hardware admission and proof still have to be confirmed on device.
+        // A15 (hwx subtype 5) has no runtime-validated native carrier yet.
+        // Like the iPhone15,3 (subtype 6) row validated on 24B156, use the
+        // generic subtype-7 carriers retargeted to the profile subtype:
+        // templateNamed: admits subtype 7 and rewrites the header subtype.
+        // The generated read_s5/zero_s5 compiles load on A15 but do not
+        // perform the read/zero stores (observed 2026-12-26: kread64 returned
+        // the unchanged host_statistics baseline and zero64 read-back stayed
+        // non-zero), so they are not used here.
         // TransientZeroWrite selects the composed zero+write_max exact route
-        // (h12_zero_max): on the first A15 device run (2026-12-26) the
-        // generated zero_s5/write_max carriers worked through READ_SETUP,
-        // kread64 and exact-write control prep, but the direct exact-scratch
-        // builder panicked the kernel at write64_max
-        // target=0xfffffff043c2c360 value=0xfffffff043c2c3a0.
+        // (h12_zero_max): the direct exact-scratch builder panicked the kernel
+        // on A15 at write64_max target=0xfffffff043c2c360.
+        // NoTargetZero stays off as in the validated H11/H12 rows.
         .identifier = "iphone14,7-24B156",
         .machine = "iPhone14,7",
         .build = "24B156",
@@ -554,7 +556,6 @@ static const KRWTargetProfile kProfiles[] = {
             KRWCapabilityCrossQwordIO |
             KRWCapabilityCrossPageIO |
             KRWCapabilityNeighborPreserving |
-            KRWCapabilityNoTargetZero |
             KRWCapabilityPersistentLifecycle,
         .staticKernelBase = 0xfffffff00700c000ULL,
         .imageSize = 0x3f60000ULL,
@@ -579,10 +580,12 @@ static const KRWTargetProfile kProfiles[] = {
         .readSinkLowPlane = 235,
         .readSinkHighPlane = 236,
         .hwxCPUSubtype = 5,
-        .readTemplate = "read_s5_template",
+        // Generic subtype-7 read carrier retargeted to 5; its layout resolves
+        // for the A15 read sink planes 235/236 and context planes 251/252.
+        .readTemplate = "read_template",
         .readTemplateSize = 65536,
         .readTemplateSHA256 =
-            "ef3ebb89ef0c1b8b6cbd6abbe72ec41566f9999e97697b9d76639006173b27c5",
+            "40105d616b233d7cc629b5ab58f213d419ae00c2840d3d5771ce337b08cb1e24",
         .writeTemplate = "write_max_template",
         .writeTemplateSize = 81920,
         .writeTemplateSHA256 =
@@ -594,10 +597,11 @@ static const KRWTargetProfile kProfiles[] = {
         .exactWriteTemplateSize = 81920,
         .exactWriteTemplateSHA256 =
             "8c176a4379c7c7ad30558ba5452c3f1f573f7b3bb430ddff48ae14a08cc8b636",
-        .zeroTemplate = "zero_s5_template",
+        // Generic subtype-7 zero carrier retargeted to 5.
+        .zeroTemplate = "zero_template",
         .zeroTemplateSize = 65536,
         .zeroTemplateSHA256 =
-            "6b0c943a9b5549ab0fc09b2e74ced549f70cb5cbee89050a6475ea4dada0c8fc",
+            "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
     },
 };
