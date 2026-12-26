@@ -535,6 +535,12 @@ static const KRWTargetProfile kProfiles[] = {
         // read_s5/zero_s5 carriers are generated compiles and the write/exact
         // carriers remain the subtype-7 templates retargeted to subtype 5.
         // Hardware admission and proof still have to be confirmed on device.
+        // TransientZeroWrite selects the composed zero+write_max exact route
+        // (h12_zero_max): on the first A15 device run (2026-12-26) the
+        // generated zero_s5/write_max carriers worked through READ_SETUP,
+        // kread64 and exact-write control prep, but the direct exact-scratch
+        // builder panicked the kernel at write64_max
+        // target=0xfffffff043c2c360 value=0xfffffff043c2c3a0.
         .identifier = "iphone14,7-24B156",
         .machine = "iPhone14,7",
         .build = "24B156",
@@ -542,6 +548,7 @@ static const KRWTargetProfile kProfiles[] = {
             KRWCapabilityBootKCWrite |
             KRWCapabilityUnalignedBufferIO |
             KRWCapabilityExactRelayRestore |
+            KRWCapabilityTransientZeroWrite |
             KRWCapabilityArbitraryMappedRead |
             KRWCapabilityArbitraryMappedWrite |
             KRWCapabilityCrossQwordIO |
