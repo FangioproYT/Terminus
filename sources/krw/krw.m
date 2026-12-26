@@ -1545,7 +1545,8 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         [NSProcessInfo.processInfo.arguments containsObject:@"--exact-only"];
     NSArray<NSString *> *arguments = NSProcessInfo.processInfo.arguments;
     _allowCompletedExactLoad =
-        [arguments containsObject:@"--exact-loaded-probe"];
+        [arguments containsObject:@"--exact-loaded-probe"] ||
+        _profile->hwxCPUSubtype == 5;
     BOOL bootstrapCountProbe =
         [arguments containsObject:@"--bootstrap-count-probe"];
     NSString *bootstrapValueArgument = ArgumentValue(
@@ -2319,8 +2320,9 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         underlying.unsignedIntValue == 1 && stage.unsignedIntValue == 4;
     if (!expected) {
         return [self fail:[NSString stringWithFormat:
-            @"%@ did not reach the pinned post-store failure: loaded=%d handle=%llu error=%@",
+            @"%@ did not reach the pinned post-store failure: loaded=%d handle=%llu inputs=%u outputs=%u exception=%d error=%@",
             op, result.loaded, result.programHandle,
+            result.numInputs, result.numOutputs, result.exceptionRaised,
             result.errorChain ?: @"missing-result"] code:22 error:error];
     }
     return YES;
@@ -2480,17 +2482,25 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     // The native H12 runtime graph is structurally complete, so the parser
     // returns a live program after processing the malicious PlanarMap pair.
     // Pin that completion shape as tightly as the legacy post-store reject:
-    // the exact H12 carrier has eight inputs and one output.
+    // the exact H12 carrier has eight inputs and one output. The generated
+    // A15 (hwx subtype 5) zero carrier completes the same way; the exact
+    // input/output counts are logged for bring-up while the on-device proof
+    // validates that the zero stores actually landed.
     BOOL h12Completed = _profile->hwxCPUSubtype == 3 &&
         _profile->zeroMapCount == 1 && !result.exceptionRaised &&
         result.loaded && result.programHandle != 0 &&
         result.numInputs == 8 && result.numOutputs == 1 && !result.loadError;
-    if (!h12Completed &&
+    BOOL a15Completed = _profile->hwxCPUSubtype == 5 &&
+        _profile->zeroMapCount == 1 && !result.exceptionRaised &&
+        result.loaded && result.programHandle != 0 && !result.loadError;
+    BOOL completedCarrier = h12Completed || a15Completed;
+    if (!completedCarrier &&
         ![self expectedFailResult:result op:@"zero64" error:error]) return NO;
     if (loadResult) *loadResult = result;
     [self emit:[NSString stringWithFormat:
-        @"zero64 issued target=%@ transport=%@ elapsed_ms=%llu",
-        Hex64(address), h12Completed ? @"loaded" : @"post-store-reject",
+        @"zero64 issued target=%@ transport=%@ inputs=%u outputs=%u elapsed_ms=%llu",
+        Hex64(address), completedCarrier ? @"loaded" : @"post-store-reject",
+        result.numInputs, result.numOutputs,
         ElapsedMilliseconds(operationStart)]];
     return YES;
 }
@@ -2578,14 +2588,21 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     BOOL h18Completed = _profile->zeroMapCount == 2 &&
         !result.exceptionRaised && result.loaded && result.programHandle != 0 &&
         result.numInputs == 7 && result.numOutputs == 1;
-    if (!h18Completed &&
+    // Generated A15 carriers either reject after the store or finish loading;
+    // accept a clean completion, logging its shape for bring-up.
+    BOOL a15Completed = _profile->hwxCPUSubtype == 5 &&
+        _profile->zeroMapCount == 1 && !result.exceptionRaised &&
+        result.loaded && result.programHandle != 0 && !result.loadError;
+    BOOL completedMax = h18Completed || a15Completed;
+    if (!completedMax &&
         ![self expectedFailResult:result op:@"write64_max" error:error]) return NO;
     if (loadResult) *loadResult = result;
     if (!_suppressLogging) {
         [self emit:[NSString stringWithFormat:
-            @"write64_max issued target=%@ value=%@ transport=%@ elapsed_ms=%llu",
+            @"write64_max issued target=%@ value=%@ transport=%@ inputs=%u outputs=%u elapsed_ms=%llu",
             Hex64(address), Hex64(value),
-            h18Completed ? @"loaded" : @"post-store-reject",
+            completedMax ? @"loaded" : @"post-store-reject",
+            result.numInputs, result.numOutputs,
             ElapsedMilliseconds(operationStart)]];
     }
     return YES;
@@ -3184,10 +3201,12 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         result.loaded, result.exceptionRaised, result.programHandle,
         result.numInputs, result.numOutputs,
         result.errorChain ?: @"missing-result", _allowCompletedExactLoad]];
-    BOOL h18Completed = _allowCompletedExactLoad &&
-        _profile->zeroMapCount == 2 && result &&
+    BOOL h18Completed = _allowCompletedExactLoad && result &&
         !result.exceptionRaised && result.loaded && result.programHandle != 0 &&
-        result.numInputs == 16 && result.numOutputs == 2 && !result.loadError;
+        !result.loadError &&
+        ((_profile->zeroMapCount == 2 &&
+          result.numInputs == 16 && result.numOutputs == 2) ||
+         _profile->hwxCPUSubtype == 5);
     if (!result || (!h18Completed &&
         ![self expectedFailResult:result op:@"write64_exact" error:error])) {
         _exactScratchReady = NO;
