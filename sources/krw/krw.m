@@ -22,6 +22,22 @@
 #import <string.h>
 #import <unistd.h>
 
+// Build-time SDK compatibility for the iPhone14,7 CI build. The iOS 27
+// kernel's HOST_VM_INFO64 layout is 0x1a0 bytes (0x68 words). Older SDKs
+// (Xcode 26.x / iOS 26.x) declare a smaller vm_statistics64_data_t, but
+// Terminus only uses it as a raw host_statistics64 buffer. When building
+// against such an SDK, substitute an exactly sized buffer type so the
+// existing size/count assertions and the runtime count check stay intact.
+#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED < 270000
+typedef struct {
+    uint32_t words[0x68];
+} __attribute__((aligned(8))) KRWVMStatistics64Data;
+#define vm_statistics64_data_t KRWVMStatistics64Data
+#undef HOST_VM_INFO64_COUNT
+#define HOST_VM_INFO64_COUNT \
+    ((mach_msg_type_number_t)(sizeof(vm_statistics64_data_t) / sizeof(integer_t)))
+#endif
+
 static NSString *const KRWErrorDomain = @"com.0xjohnny.krw";
 
 static const uint64_t kScratchChildAOffset = 0x800ULL;

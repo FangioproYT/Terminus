@@ -7,16 +7,16 @@ on:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select an Xcode with the iOS 27 SDK
+      - name: Select Xcode 26.3 (macos-15 runner; krw.m carries an SDK compatibility shim)
         run: |
           ls /Applications | grep '^Xcode' || true
-          for v in 27.3 27.2 27.1 27.0; do
-            for p in /Applications/Xcode_${v}*.app; do
+          for v in 26.3 26.2 26.1 26.0; do
+            for p in /Applications/Xcode_${v}.app /Applications/Xcode_${v}.0.app; do
               if [ -d "$p" ]; then sudo xcode-select -s "$p"; break 2; fi
             done
           done
@@ -37,6 +37,7 @@ jobs:
             -project Terminus.xcodeproj -target Terminus \
             -configuration Release -sdk iphoneos \
             ARCHS=arm64e ONLY_ACTIVE_ARCH=NO \
+            IPHONEOS_DEPLOYMENT_TARGET=26.0 \
             CONFIGURATION_BUILD_DIR="$PWD/out" OBJROOT="$PWD/obj" SYMROOT="$PWD/sym" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
