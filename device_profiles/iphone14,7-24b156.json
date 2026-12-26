@@ -39,13 +39,24 @@
   "kernel_sha256": "3137489b556a34583538ddc5cd63debafd14bc44af09f3775922730396f7f0d1",
   "machine": "iPhone14,7",
   "notes": [
-    "Statically derived by OffsetFinder2 (c22dev, Terminus PR #6) from the exact iphone14b 24B156 fileset kernelcache extracted from iPhone14,7_27.2.1_24B156_Restore.ipsw (decompressed IMG4/bvx2 payload, sha256 above). Note the kernelcache entry in the IPSW is shared as kernelcache.release.iphone14b.",
+    "Kernel addresses and ANE geometry were statically derived by OffsetFinder2 (c22dev, Terminus PR #6) from the exact iphone14b 24B156 fileset kernelcache extracted from iPhone14,7_27.2.1_24B156_Restore.ipsw (decompressed IMG4/bvx2 payload, sha256 above). The kernelcache entry in the IPSW is shared as kernelcache.release.iphone14b.",
     "hwx_cpu_subtype 5 is inferred from iPhone14,7 (A15, t8110) by OffsetFinder2; its compiler arch is h14 and clone token h14g.",
-    "A15 (subtype 5) has no runtime-validated carrier yet. read_s5_template.hwx and zero_s5_template.hwx are generated compiles; write_max_template.hwx and write_exact6_template.hwx are the subtype-7 templates retargeted to subtype 5.",
-    "Capabilities 0xfef are the template-plan baseline (NoTargetZero, direct exact write), statically inferred and hardware untested for subtype 5.",
-    "Do not treat as validated until the on-device RUN TESTS proof passes; record the runtime output here if it does."
+    "Runtime-validated on 2026-12-26 with the generic subtype-7 carriers retargeted to subtype 5: read_template.hwx and zero_template.hwx (as in the validated iPhone15,3 subtype-6 row), plus write_max_template.hwx and write_exact6_template.hwx. templateNamed: rewrites the header subtype from 7 to 5 and accepts the read/write templates; HWX_LAYOUT generic_read resolved with source_run=7.",
+    "The generated read_s5_template.hwx and zero_s5_template.hwx compile and load on A15 (loaded=1, inputs=10 outputs=1) but do not perform the read/zero stores on hardware: kread64 returned the unchanged host_statistics baseline and zero64 read-back stayed non-zero. They are not used by the active row.",
+    "Capabilities are 0xbff: TransientZeroWrite selects the composed zero+write_max exact route (h12_zero_max) and NoTargetZero stays off, as in the validated H11/H12 rows. The direct exact-write scratch builder panicked the kernel on A15 during write64_max target=0xfffffff043c2c360 (Break 0x0800 exception while ANE executed the exact-scratch procedure).",
+    "krw.m carries a small build-time shim that substitutes a 0x1a0-byte raw vm_statistics64_data_t buffer when built with the iOS 26 SDK (Xcode 26.3, used by the CI build on macos-15-intel)."
   ],
-  "runtime_validated": false,
+  "runtime_validated": true,
+  "runtime_validation": {
+    "date": "2026-12-26",
+    "device": "iPhone14,7 / 24B156 (iOS 27.2.1)",
+    "kaslr": "slide 0x2d53c000, kernel base 0xfffffff034548000 (LZFSE disclosure 4383 ms, 26 votes to 8)",
+    "init": "KRW_API INIT ready capabilities=0xbff elapsed_ms=4512",
+    "kread": "kread64 PASS target=0xfffffff0384801e0 value=0x4544434241000000; CLEAN_READ PASS address=0xfffffff0384801e0 size=0x18 qwords=3 target_mutation=0 relay_restored=1; relay restore_verified=1",
+    "write": "KWRITE PASS 0xfffffff0384801e3 size=0xd unaligned=1 cross_qword=1 neighbors=preserved restore=exact elapsed_ms=61148",
+    "proof": "KRW PROOF PASS total_ms=61152; KRW_API PROBE PASS; on-screen == PASS == kernel I/O conformance passed; kernel base 0xfffffff034548000 slide 0x2d53c000 capabilities 0xbff"
+  },
   "schema": 1,
-  "status": "candidate - hardware untested"
+  "status": "runtime-validated",
+  "templates_validated": true
 }
