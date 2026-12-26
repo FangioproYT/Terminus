@@ -83,7 +83,7 @@ static NSString *SystemValue(const char *name)
 {
     [super viewDidAppear:animated];
     if (self.autoStarted ||
-        ![NSProcessInfo.processInfo.arguments containsObject:@"--auto"]) {
+        !([NSProcessInfo.processInfo.arguments containsObject:@"--auto"] || [[NSFileManager defaultManager] fileExistsAtPath:[NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"terminus-autorun"]])) {
         return;
     }
     self.autoStarted = YES;
@@ -94,6 +94,19 @@ static NSString *SystemValue(const char *name)
 {
     self.output.text = [self.output.text stringByAppendingFormat:@"%@\n", line];
     [self.output scrollRangeToVisible:NSMakeRange(self.output.text.length, 0)];
+    NSString *logPath = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,
+        NSUserDomainMask, YES).firstObject
+        stringByAppendingPathComponent:@"terminus-log.txt"];
+    if (![NSFileManager.defaultManager fileExistsAtPath:logPath]) {
+        [NSFileManager.defaultManager createFileAtPath:logPath contents:nil attributes:nil];
+    }
+    NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:logPath];
+    if (handle) {
+        [handle seekToEndOfFile];
+        [handle writeData:[[line stringByAppendingString:@"\n"]
+            dataUsingEncoding:NSUTF8StringEncoding]];
+        [handle closeFile];
+    }
 }
 
 - (void)flushLogs
@@ -161,7 +174,7 @@ static NSString *SystemValue(const char *name)
 
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSArray<NSString *> *arguments = NSProcessInfo.processInfo.arguments;
-        BOOL kaslrOnly = [arguments containsObject:@"--kaslr-only"];
+        BOOL kaslrOnly = [arguments containsObject:@"--kaslr-only"] || [[NSFileManager defaultManager] fileExistsAtPath:[NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"terminus-kaslr-only"]];
         BOOL standardProofDuringInit =
             [arguments containsObject:@"--krw-proof"];
         BOOL bulkProofDuringInit =

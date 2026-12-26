@@ -1,0 +1,58 @@
+name: Build Terminus IPA (iPhone14,7 24B156)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [iphone14-24b156]
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select an Xcode with the iOS 27 SDK
+        run: |
+          ls /Applications | grep '^Xcode' || true
+          for p in /Applications/Xcode_27*.app; do
+            [ -d "$p" ] && sudo xcode-select -s "$p" && break
+          done
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+
+      - name: Repo self-audit (template hashes, plumbing asserts)
+        run: python3 tests/audit_static.py
+
+      - name: Patch marker modes and file logging
+        run: |
+          python3 tools/patch_terminus_modes.py
+          python3 tools/patch_terminus_log.py
+
+      - name: Build Terminus (unsigned)
+        run: |
+          xcodebuild \
+            -project Terminus.xcodeproj -target Terminus \
+            -configuration Release -sdk iphoneos \
+            ARCHS=arm64e ONLY_ACTIVE_ARCH=NO \
+            CONFIGURATION_BUILD_DIR="$PWD/out" OBJROOT="$PWD/obj" SYMROOT="$PWD/sym" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Bundle the matching kernelcache
+        run: |
+          cp "resources/kernelcache.iphone14,7-24B156" out/Terminus.app/
+          ls out/Terminus.app | grep -E '\.hwx$|kernelcache'
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload && cp -R out/Terminus.app Payload/
+          zip -qry "Terminus-unsigned-iphone14,7-24B156.ipa" Payload
+          ls -lh *.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Terminus-unsigned-iphone14,7-24B156-ipa
+          path: "*.ipa"
+          if-no-files-found: error
